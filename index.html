@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMAFFT · IMAFFT · CBLAST — bioinformatics tools as single C binaries</title>
+<meta name="description" content="CMAFFT, IMAFFT and CBLAST: MAFFT and BLAST+ rebuilt as single, self-contained C programs, with benchmarks and in-browser WebAssembly versions.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23257de0'/><text x='16' y='22' font-family='monospace' font-size='15' font-weight='700' fill='white' text-anchor='middle'>C</text></svg>">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fafaf9;
+    --surface-1: #ffffff;
+    --border: #e4e4e2;
+    --grid: #ececea;
+    --text-primary: #191919;
+    --text-secondary: #5e5e5e;
+    --accent: #1b64be;
+    --accent-ink: #ffffff;
+    --code-bg: #f1f1ef;
+    --series-base: #a3a3a3;
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --series-3: #00b894;
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #121212;
+      --surface-1: #191919;
+      --border: #2c2c2c;
+      --grid: #262626;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --accent: #519ced;
+      --accent-ink: #0b0b0b;
+      --code-bg: #222222;
+      --series-base: #6b6b6b;
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --series-3: #00a888;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text-primary);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); }
+  code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code-bg); padding: .1em .35em; border-radius: 4px; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+
+  header.hero { padding: 72px 0 40px; }
+  .hero h1 { font-size: clamp(2rem, 4.5vw, 2.9rem); line-height: 1.15; margin: 0 0 16px; letter-spacing: -.02em; }
+  .hero p.lede { font-size: 1.15rem; color: var(--text-secondary); max-width: 680px; margin: 0 0 28px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+  .card {
+    display: block; text-decoration: none; color: inherit; background: var(--surface-1);
+    border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; box-shadow: var(--shadow);
+    transition: border-color .15s, transform .15s;
+  }
+  .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .card b { font-size: 1.1rem; display: block; }
+  .card span { color: var(--text-secondary); font-size: .93rem; }
+  .card .stat { display: block; margin-top: 10px; font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; color: var(--text-primary); }
+  .card .stat small { font-size: .85rem; font-weight: 400; color: var(--text-secondary); letter-spacing: 0; }
+
+  section.project { padding: 56px 0 24px; border-top: 1px solid var(--border); }
+  .project h2 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -.02em; }
+  .project .tag { color: var(--text-secondary); font-size: 1.08rem; margin: 0 0 20px; }
+  .project ul.why { padding-left: 1.2em; margin: 0 0 24px; max-width: 760px; }
+  .project ul.why li { margin-bottom: 6px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 32px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 8px;
+    font-weight: 600; font-size: .95rem; text-decoration: none; border: 1px solid var(--border);
+    color: var(--text-primary); background: var(--surface-1);
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn svg { width: 18px; height: 18px; flex: none; }
+  .note { font-size: .88rem; color: var(--text-secondary); }
+
+  /* ---- charts ---- */
+  .viz { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px 16px; margin: 0 0 20px; box-shadow: var(--shadow); }
+  .viz h3 { margin: 0 0 2px; font-size: 1.08rem; }
+  .viz .sub { margin: 0 0 14px; font-size: .88rem; color: var(--text-secondary); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 12px; font-size: .86rem; color: var(--text-secondary); }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .rows { position: relative; }
+  .row { display: grid; grid-template-columns: minmax(130px, 34%) 1fr; gap: 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--grid); }
+  .row:first-child { border-top: 0; }
+  .row .lbl { font-size: .9rem; line-height: 1.3; }
+  .row .lbl code { font-size: .85em; }
+  .bars { display: flex; flex-direction: column; gap: 2px; }
+  .bar-line { display: flex; align-items: center; gap: 8px; height: 18px; cursor: default; }
+  .bar { height: 14px; border-radius: 0 4px 4px 0; min-width: 2px; flex: none; transition: opacity .12s; }
+  .bar-val { font-size: .8rem; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .bar-val b { color: var(--text-primary); font-weight: 600; }
+  .rows:hover .bar-line .bar { opacity: .45; }
+  .rows .bar-line:hover .bar { opacity: 1; }
+  .tip {
+    position: fixed; pointer-events: none; z-index: 10; background: var(--text-primary); color: var(--surface-1);
+    font-size: .8rem; padding: 6px 9px; border-radius: 6px; white-space: nowrap; opacity: 0; transition: opacity .1s;
+  }
+  details.tbl { margin-top: 10px; font-size: .86rem; }
+  details.tbl summary { cursor: pointer; color: var(--text-secondary); }
+  .tbl-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--grid); }
+  th { font-weight: 600; color: var(--text-secondary); }
+  td.num, th.num { text-align: right; }
+
+  .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 20px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; box-shadow: var(--shadow); }
+  .tile .big { font-size: 2rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+  .tile .big small { font-size: 1rem; font-weight: 500; color: var(--text-secondary); }
+  .tile p { margin: 4px 0 0; font-size: .9rem; color: var(--text-secondary); }
+
+  footer { border-top: 1px solid var(--border); padding: 32px 0 56px; margin-top: 40px; font-size: .86rem; color: var(--text-secondary); }
+  footer p { margin: 0 0 8px; max-width: 760px; }
+
+  @media (max-width: 600px) {
+    .row { grid-template-columns: 1fr; gap: 4px; }
+    header.hero { padding-top: 48px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero wrap">
+  <h1>Bioinformatics classics,<br>rebuilt as single C binaries.</h1>
+  <p class="lede">MAFFT and NCBI BLAST+ ported to small, dependency-free C programs: one executable per tool,
+    native on Linux, macOS and Windows, faster, and producing the same output as the originals.
+    Two of them also run entirely in your browser via WebAssembly.</p>
+  <div class="cards">
+    <a class="card" href="#cmafft"><b>CMAFFT</b><span>MAFFT 7.526, byte-for-byte identical output</span>
+      <span class="stat">up to 14× <small>faster on BAliBASE 3</small></span></a>
+    <a class="card" href="#imafft"><b>IMAFFT</b><span>MAFFT with benchmark-driven improvements</span>
+      <span class="stat">+0.036 SP <small>on HomFam 20k+</small></span></a>
+    <a class="card" href="#cblast"><b>CBLAST</b><span>BLAST+ 2.17.0 in a single 1 MB program</span>
+      <span class="stat">3–6× <small>faster makeblastdb</small></span></a>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ================= CMAFFT ================= -->
+<section class="project" id="cmafft">
+  <h2>CMAFFT</h2>
+  <p class="tag">A drop-in replacement for the MAFFT multiple sequence aligner: same options, byte-for-byte the same output, one C program.</p>
+  <ul class="why">
+    <li><b>One executable.</b> MAFFT is a shell script driving a dozen helpers through temp files; <code>cmafft</code> is one binary. Copy it and run.</li>
+    <li><b>Native Windows build.</b> A static <code>cmafft.exe</code>, with no Cygwin, MSYS2 or WSL needed.</li>
+    <li><b>Identical to MAFFT 7.526.</b> Checked on BAliBASE 3 in 7 modes and tens of thousands of random cases, on every platform.</li>
+    <li><b>Faster and deterministic with threads.</b> <code>--thread N</code> gives the same output for every N.</li>
+  </ul>
+  <div class="actions">
+    <a class="btn primary" href="https://cmafft.subsecret.dk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Try it in the browser</a>
+    <a class="btn" href="https://github.com/smikkelsendk/CMAFFT"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Source on GitHub</a>
+    <a class="btn" href="https://github.com/smikkelsendk/CMAFFT/releases">Download binaries</a>
+  </div>
+
+  <div class="viz" data-chart="cmafft-bali"></div>
+  <div class="viz" data-chart="cmafft-large"></div>
+</section>
+
+<!-- ================= IMAFFT ================= -->
+<section class="project" id="imafft">
+  <h2>IMAFFT</h2>
+  <p class="tag">Iterative Multiple Alignment with Fast Fourier Transform: CMAFFT's code, with MAFFT's limits lifted where benchmarks show better alignments, speed or memory use.</p>
+  <ul class="why">
+    <li><b>MAFFT's algorithms, measured improvements.</b> Each departure from MAFFT was benchmarked on its own: larger PartTree groups, PartTree with refinement, a full guide tree up to 50,000 sequences in <code>--auto</code>, float distance matrices (half the memory).</li>
+    <li><b>Stricter about bad input.</b> Where MAFFT silently drops malformed data (sometimes exiting 0 with no output), IMAFFT stops with a clear message.</li>
+    <li><b>Same single-binary, native-Windows, deterministic-threads design</b> as CMAFFT, and the same MAFFT command-line options.</li>
+    <li>Not byte-compatible with MAFFT. For MAFFT-identical output, use CMAFFT.</li>
+  </ul>
+  <div class="actions">
+    <a class="btn primary" href="https://github.com/smikkelsendk/IMAFFT"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Source on GitHub</a>
+    <a class="btn" href="https://github.com/smikkelsendk/IMAFFT/releases">Download binaries</a>
+    <a class="btn" href="https://github.com/smikkelsendk/IMAFFT/blob/main/docs/BENCHMARKS.md">Full benchmarks</a>
+  </div>
+
+  <div class="split">
+    <div class="tile"><div class="big">2.1× <small>/ 6.8× with 8 threads</small></div>
+      <p>faster than CMAFFT on 4,000 SARS-CoV-2 genomes with <code>--auto</code>, where IMAFFT departs from MAFFT.</p></div>
+    <div class="tile"><div class="big">0.854 <small>SP, at ⅓ the time</small></div>
+      <p>PartTree with <code>--maxiterate 2</code> on BAliBASE 3 reaches FFT-NS-i's accuracy. MAFFT refuses this combination.</p></div>
+  </div>
+  <div class="viz" data-chart="imafft-quality"></div>
+</section>
+
+<!-- ================= CBLAST ================= -->
+<section class="project" id="cblast">
+  <h2>CBLAST</h2>
+  <p class="tag">Compact BLAST: local BLAST in a single 1 MB program, built on the NCBI BLAST+ 2.17.0 search engine.</p>
+  <ul class="why">
+    <li><b>The whole toolkit in one file.</b> <code>makeblastdb</code>, <code>blastdbcmd</code>, <code>blastn</code>, <code>blastp</code>, <code>blastx</code>, <code>tblastn</code> and <code>tblastx</code>, with no C++ Toolkit and no libraries to install.</li>
+    <li><b>Same results as NCBI.</b> Byte-identical pairwise, tabular, XML and JSON output on the test data; reads and writes NCBI v4 and v5 databases.</li>
+    <li><b>Same options.</b> Scripts written for BLAST+ work unchanged for the supported features.</li>
+    <li><b>No start-up cost.</b> ~0.5 s saved per run, plus 3–6× faster database building.</li>
+  </ul>
+  <div class="actions">
+    <a class="btn primary" href="https://cblast.subsecret.dk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Try it in the browser</a>
+    <a class="btn" href="https://github.com/smikkelsendk/CBLAST"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Source on GitHub</a>
+    <a class="btn" href="https://github.com/smikkelsendk/CBLAST/releases">Download binaries</a>
+  </div>
+
+  <div class="viz" data-chart="cblast-db"></div>
+  <div class="viz" data-chart="cblast-search"></div>
+</section>
+
+</main>
+
+<footer class="wrap">
+  <p>All timings are wall time on an Intel i9-13900K (Linux), taken from each project's README, where the method and caveats are described.</p>
+  <p>CMAFFT and IMAFFT are independent ports, not official MAFFT releases and not endorsed by MAFFT's author. Please cite MAFFT (Katoh &amp; Standley 2013, <i>Mol. Biol. Evol.</i> 30:772–780) for the algorithms.
+    CBLAST is an independent project, not affiliated with or endorsed by the NCBI or the National Library of Medicine; BLAST® is a registered trademark of the National Library of Medicine. Please also cite BLAST+ (Camacho et al. 2009, <i>BMC Bioinformatics</i> 10:421).</p>
+</footer>
+
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+// ---------- data (from the project READMEs) ----------
+const CHARTS = {
+  "cmafft-bali": {
+    title: "BAliBASE 3: CMAFFT vs MAFFT 7.526",
+    sub: "Total wall time over the 24 inputs with ≥ 80 sequences. All outputs identical. Bars show time relative to MAFFT; shorter is faster.",
+    series: [["MAFFT", "base"], ["CMAFFT, 1 thread", "1"], ["CMAFFT, 16 threads", "2"]],
+    unit: "s",
+    rows: [
+      ["<code>--auto</code> (L-INS-i)", [146.5, 24.9, 10.4]],
+      ["FFT-NS-2 (default)",            [8.7, 2.1, 1.5]],
+      ["FFT-NS-i",                      [77.8, 22.5, 7.8]],
+      ["L-INS-i",                       [190.8, 34.0, 14.3]],
+      ["G-INS-i",                       [176.7, 30.2, 13.2]],
+      ["E-INS-i",                       [191.5, 35.4, 14.2]],
+      ["<code>--parttree</code>",       [8.9, 1.9, 2.0]],
+    ],
+  },
+  "cmafft-large": {
+    title: "Larger inputs",
+    sub: "HomFam families and others. Bars show time relative to MAFFT.",
+    series: [["MAFFT", "base"], ["CMAFFT, 1 thread", "1"], ["CMAFFT, 16 threads", "2"]],
+    unit: "s",
+    rows: [
+      ["FFT-NS-2, 9 HomFam families (93–13,277 seqs)", [77.6, 40.5, 6.4]],
+      ["<code>--auto</code>, HomFam rrm (27,610 seqs)", [225, 92, 12]],
+      ["<code>--addfragments</code>, 300 aligned + 1,000 fragments", [46.7, 32.6, 3.6]],
+    ],
+  },
+  "imafft-quality": {
+    title: "Alignment quality where IMAFFT departs from MAFFT",
+    sub: "SP score: fraction of reference residue pairs reproduced (higher is better). CMAFFT = MAFFT's output. The axis starts at 0.6 to show the differences.",
+    series: [["CMAFFT (= MAFFT)", "base"], ["IMAFFT", "1"]],
+    unit: "", axisMin: 0.6, axisMax: 0.9, higherBetter: true, digits: 3,
+    rows: [
+      ["PartTree, HomFam",                          [0.723, 0.741]],
+      ["PartTree, 1,000 simulated proteins",        [0.687, 0.704]],
+      ["<code>--auto</code>, 25,000 simulated proteins", [0.697, 0.710]],
+      ["<code>--auto</code>, HomFam families of 20,000+ seqs", [0.667, 0.703]],
+      ["PartTree, BAliBASE 3 (386)",                [0.828, 0.829]],
+      ["FFT-NS-i, BAliBASE 3 (unchanged)",          [0.856, 0.856]],
+    ],
+  },
+  "cblast-db": {
+    title: "makeblastdb and start-up: CBLAST vs NCBI BLAST+ 2.17.0",
+    sub: "Median of 3 runs; same output as NCBI's. Bars show time relative to NCBI BLAST+.",
+    series: [["NCBI BLAST+", "base"], ["CBLAST", "1"]],
+    unit: "s",
+    rows: [
+      ["Swiss-Prot (576,073 proteins)",              [3.8, 0.6]],
+      ["Swiss-Prot <code>-parse_seqids</code>",       [4.6, 1.0]],
+      ["Swiss-Prot <code>-parse_seqids -taxid_map</code>", [5.4, 1.4]],
+      ["Swiss-Prot <code>-parse_seqids</code>, v4",   [5.2, 1.0]],
+      ["12 bacterial genomes (43 Mb)",               [0.6, 0.1]],
+      ["Human chr21 + chr22 (97 Mb)",                [0.9, 0.2]],
+      ["Start-up (blastp, 1 protein vs itself)",     [0.5, 0.0]],
+    ],
+  },
+  "cblast-search": {
+    title: "Searches: CBLAST vs NCBI BLAST+ 2.17.0",
+    sub: "Same NCBI search engine, so the gain comes from start-up, database reading, formatting and threading. Bars show time relative to NCBI BLAST+.",
+    series: [["NCBI BLAST+", "base"], ["CBLAST", "1"]],
+    unit: "s",
+    rows: [
+      ["blastp 200 proteins vs Swiss-Prot, 1 thread",  [252.1, 222.5]],
+      ["blastp 200 proteins vs Swiss-Prot, 8 threads", [38.0, 32.9]],
+      ["blastx 100 × 1.5 kb E. coli vs Swiss-Prot",   [38.2, 37.0]],
+      ["tblastn 1,000 proteins vs 12 genomes",        [11.9, 10.2]],
+      ["tblastx 60 × 2 kb E. coli vs 12 genomes",     [13.5, 12.7]],
+      ["megablast 12 genomes vs 12 genomes",          [3.3, 3.0]],
+      ["dc-megablast E. coli vs 12 genomes",          [22.1, 20.6]],
+      ["blastn 3,000 × 1 kb E. coli vs 12 genomes",   [6.7, 6.1]],
+      ["megablast 12 human mRNAs vs chr21 + chr22",   [2.4, 1.4]],
+    ],
+    footnote: "All searches except the first use 8 threads.",
+  },
+};
+
+// ---------- rendering ----------
+const tip = document.getElementById("tip");
+const fmt = (v, c, row) => c.digits ? v.toFixed(c.digits) : (row && row.some(x => x % 1) ? v.toFixed(1) : String(v));
+const strip = s => s.replace(/<[^>]+>/g, "");
+
+function render(el, c) {
+  const color = k => `var(--series-${k})`;
+  let h = `<h3>${c.title}</h3><p class="sub">${c.sub}</p><div class="legend">` +
+    c.series.map(([n, k]) => `<span><i style="background:${color(k)}"></i>${n}</span>`).join("") +
+    `</div><div class="rows">`;
+  for (const [label, vals] of c.rows) {
+    h += `<div class="row"><div class="lbl">${label}</div><div class="bars">`;
+    vals.forEach((v, i) => {
+      const base = vals[0];
+      let pct, note = "";
+      if (c.higherBetter) {
+        pct = (v - c.axisMin) / (c.axisMax - c.axisMin) * 100;
+        if (i > 0) { const d = v - base; note = d > 0 ? ` (+${d.toFixed(3)})` : d < 0 ? ` (${d.toFixed(3)})` : " (same)"; }
+      } else {
+        pct = base ? v / base * 100 : 0;
+        if (i > 0) note = v === 0 ? " (≈ instant)" : ` (${(base / v).toFixed(1)}×)`;
+      }
+      // leave room for the value label after the bar
+      const w = Math.max(pct, 0.3) * 0.72;
+      const val = fmt(v, c, vals) + (c.unit ? " " + c.unit : "");
+      const name = c.series[i][0];
+      h += `<div class="bar-line" tabindex="0" data-tip="${strip(label)} · ${name}: ${val}${note}" aria-label="${name}: ${val}${note}">` +
+        `<div class="bar" style="width:${w}%;background:${color(c.series[i][1])}"></div>` +
+        `<span class="bar-val">${i ? `<b>${val}</b>${note}` : val}</span></div>`;
+    });
+    h += `</div></div>`;
+  }
+  h += `</div>`;
+  if (c.footnote) h += `<p class="note" style="margin:10px 0 0">${c.footnote}</p>`;
+  // table view
+  h += `<details class="tbl"><summary>Show as table</summary><div class="tbl-wrap"><table><thead><tr><th></th>` +
+    c.series.map(([n]) => `<th class="num">${n}</th>`).join("") + `</tr></thead><tbody>` +
+    c.rows.map(([l, vs]) => `<tr><td>${l}</td>` + vs.map(v => `<td class="num">${fmt(v, c, vs)}${c.unit ? " " + c.unit : ""}</td>`).join("") + `</tr>`).join("") +
+    `</tbody></table></div></details>`;
+  el.innerHTML = h;
+}
+
+document.querySelectorAll("[data-chart]").forEach(el => render(el, CHARTS[el.dataset.chart]));
+
+function showTip(t, x, y) {
+  tip.textContent = t; tip.style.opacity = 1;
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.min(x + 12, innerWidth - r.width - 8) + "px";
+  tip.style.top = (y - r.height - 10) + "px";
+}
+document.addEventListener("mousemove", e => {
+  const b = e.target.closest(".bar-line");
+  if (b) showTip(b.dataset.tip, e.clientX, e.clientY); else tip.style.opacity = 0;
+});
+document.addEventListener("focusin", e => {
+  const b = e.target.closest(".bar-line");
+  if (b) { const r = b.getBoundingClientRect(); showTip(b.dataset.tip, r.left, r.top); }
+});
+document.addEventListener("focusout", () => tip.style.opacity = 0);
+</script>
+</body>
+</html>
